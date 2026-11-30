@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Misi Satelit BRIN</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#0b1020;--fg:#eef2ff;--card:#18203c;--acc:#5eead4;--mut:#94a3b8;--bad:#f87171}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1020;--fg:#eef2ff;--card:#18203c}}
+:root[data-theme="dark"]{--bg:#0b1020;--fg:#eef2ff;--card:#18203c}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+canvas#g{display:block;width:100%;height:100%}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.88);padding:16px;z-index:5;overflow:auto}
+.card{background:var(--card);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 8px 40px #0008}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:0 0 10px}
+p{margin:6px 0;color:var(--mut);font-size:14px;line-height:1.45}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:2px solid #334;background:#0b1020;color:var(--fg);font-size:16px;margin:8px 0}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 14px;background:#2a3566;color:var(--fg);margin:3px}
+button.p{background:var(--acc);color:#04201c;font-weight:700;width:100%;margin:10px 0 0}
+button.sel{outline:3px solid var(--acc)}
+.sw{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid #fff3}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
+#hud{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3;font-size:13px}
+#hud>div{background:#0b1020cc;border-radius:10px;padding:6px 10px}
+#lb div{white-space:nowrap}
+#act{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);z-index:4;width:auto;padding:16px 20px;display:none}
+#joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:130px;height:130px;border-radius:50%;background:#ffffff18;z-index:4;display:none}
+#knob{position:absolute;left:45px;top:45px;width:40px;height:40px;border-radius:50%;background:#ffffff66}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+.ok{background:#15803d!important}.no{background:#b91c1c!important}
+</style></head><body>
+<canvas id="g"></canvas>
+<div id="hud" style="display:none"><div id="st"></div><div id="lb"></div></div>
+<button id="act" class="p">Jawab (E)</button>
+<div id="joy"><div id="knob"></div></div>
+
+<div id="menu" class="ov"><div class="card">
+<h1>🛰️ Misi Satelit BRIN</h1>
+<p>Jelajahi pesawat antariksa, temukan 10 terminal, dan jawab pertanyaan tentang satelit BRIN. Bergerak: WASD/panah atau joystick layar.</p>
+<input id="nm" maxlength="12" placeholder="Nama panggilanmu">
+<div class="row" id="kinds"></div>
+<canvas id="pv" width="120" height="120" style="display:block;margin:6px auto"></canvas>
+<div class="row" id="cols"></div>
+<p id="stat"></p>
+<button class="p" id="go">Mulai Misi</button>
+</div></div>
+
+<div id="qm" class="ov" style="display:none"><div class="card">
+<p id="qn"></p><h2 id="qt"></h2><div id="qo"></div><p id="qe"></p>
+<button class="p" id="qx" style="display:none">Lanjut</button>
+</div></div>
+
+<div id="end" class="ov" style="display:none"><div class="card">
+<h1>Misi Selesai! 🚀</h1><h2 id="es"></h2><div id="el"></div>
+<p>Skor peserta lain masih terus berubah. Terima kasih sudah belajar tentang satelit BRIN.</p>
+</div></div>
+
+<script>
+const COLORS=['#ef4444','#3b82f6','#22c55e','#eab308','#ec4899','#f97316','#a855f7','#14b8a6'];
+const KINDS=['Astronot','Alien','Robot','Satelit'];
+const Q=[
+{q:'BRIN adalah singkatan dari…',o:['Badan Riset dan Inovasi Nasional','Badan Roket dan Industri Nasional','Balai Riset Informasi Nusantara','Badan Radar dan Instrumen Nasional'],a:0,e:'Riset keantariksaan yang dulu dikerjakan LAPAN kini berada di bawah BRIN.'},
+{q:'Satelit mikro pertama LAPAN (LAPAN-A1) juga dikenal dengan nama…',o:['Palapa-A','Garuda-1','LAPAN-TUBSAT','Nusantara Satu'],a:2,e:'LAPAN-TUBSAT dikembangkan bersama TU Berlin dan diluncurkan tahun 2007.'},
+{q:'LAPAN-A2 juga diberi nama…',o:['LAPAN-IPB','LAPAN-ORARI','LAPAN-SURYA','LAPAN-BOGOR'],a:1,e:'LAPAN-A2/ORARI membawa muatan untuk komunikasi radio amatir.'},
+{q:'LAPAN-A3 sering disebut LAPAN-IPB karena bekerja sama dengan…',o:['Institut Teknologi Bandung','Universitas Indonesia','Universitas Gadjah Mada','Institut Pertanian Bogor'],a:3,e:'Citra multispektralnya dimanfaatkan antara lain untuk memantau lahan pertanian.'},
+{q:'Sistem AIS pada satelit LAPAN dipakai untuk memantau…',o:['Kapal laut','Pesawat terbang','Gunung api','Cuaca'],a:0,e:'AIS (Automatic Identification System) melacak posisi kapal di laut.'},
+{q:'LAPAN-A3 mengorbit pada orbit…',o:['Geostasioner','Transfer elips','Polar sinkron-matahari','Orbit Bulan'],a:2,e:'Orbit polar sinkron-matahari cocok untuk pencitraan Bumi secara berkala.'},
+{q:'Fasilitas di darat yang menerima data dan mengirim perintah ke satelit disebut…',o:['Observatorium','Stasiun bumi','Planetarium','Anjungan lepas pantai'],a:1,e:'Stasiun bumi termasuk segmen bumi yang berkomunikasi dengan satelit.'},
+{q:'Satelit-satelit mikro LAPAN diluncurkan dari…',o:['Cape Canaveral, AS','Biak, Papua','Sriharikota, India','Baikonur, Kazakhstan'],a:2,e:'Peluncurannya menumpang roket PSLV milik India (ISRO).'},
+{q:'Citra satelit penginderaan jauh berguna untuk…',o:['Menggantikan siaran televisi','Mengukur suhu tubuh','Mengisi daya ponsel','Memantau lahan, hutan, dan bencana'],a:3,e:'Data penginderaan jauh mendukung pemantauan lingkungan dan mitigasi bencana.'},
+{q:'Satelit orbit rendah (LEO) beredar pada ketinggian sekitar…',o:['36.000 km','Di bawah 2.000 km','384.000 km','Di atas 100.000 km'],a:1,e:'LEO berada di bawah ±2.000 km; satelit geostasioner sekitar 36.000 km.'}];
+const T=[[150,150],[400,330],[150,840],[420,700],[800,130],[800,500],[700,860],[1300,150],[1350,500],[1250,850]];
+const W=[[520,0,20,180],[520,320,20,360],[520,820,20,180],[1060,0,20,180],[1060,320,20,360],[1060,820,20,180],[700,300,160,20],[250,480,120,20],[1200,320,120,20]];
+const LBL=[['Ruang Kontrol',30,40],['Lab Satelit',560,40],['Stasiun Bumi',1100,40],['Gudang',30,980],['Antena',560,980],['Dok Roket',1100,980]];
+const WW=1600,WH=1000,R=16,SP=230;
+const $=id=>document.getElementById(id);
+const cv=$('g'),g=cv.getContext('2d');
+let kind=0,col=0,name='',px=800,py=420,face=1,score=0,done={},nDone=0,playing=false,qi=-1,room=null,full=false;
+const keys={};let jx=0,jy=0,P={};
+const stars=Array.from({length:140},()=>[Math.random()*WW,Math.random()*WH,Math.random()*1.8+.4]);
+
+function rr(c,x,y,w,h,r,f){c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=f;c.fill()}
+function crew(c,x,y,color,k,f,n,leg){
+ c.save();c.translate(x,y);
+ c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(0,28,22,7,0,0,7);c.fill();
+ c.scale(f,1);
+ const L=leg,A=-leg*.8;
+ if(k==0){ /* astronot */
+  rr(c,-25,-8,12,26,6,'#cbd5e1');
+  rr(c,-12,12+L,10,14,4,'#f1f5f9');rr(c,2,12-L,10,14,4,'#f1f5f9');rr(c,-13,22+L,12,6,3,color);rr(c,1,22-L,12,6,3,color);
+  rr(c,-17,-12,34,28,10,'#f8fafc');rr(c,-8,-6,16,10,3,'#1e293b');rr(c,-6,-4,4,3,1,color);rr(c,1,-4,4,3,1,'#22c55e');rr(c,-17,5,34,4,1,color);
+  rr(c,-25,-8+A,9,20,4,'#e2e8f0');rr(c,16,-8-A,9,20,4,'#e2e8f0');rr(c,-25,10+A,9,6,3,color);rr(c,16,10-A,9,6,3,color);
+  c.fillStyle='#f8fafc';c.beginPath();c.arc(0,-30,21,0,7);c.fill();c.strokeStyle='#cbd5e1';c.lineWidth=3;c.stroke();
+  const gr=c.createLinearGradient(-12,-42,14,-20);gr.addColorStop(0,'#fcd34d');gr.addColorStop(.5,'#f59e0b');gr.addColorStop(1,'#1e3a8a');
+  c.fillStyle=gr;c.beginPath();c.ellipse(2,-30,15,12,0,0,7);c.fill();c.fillStyle='rgba(255,255,255,.7)';c.beginPath();c.ellipse(-3,-35,5,2.5,-.5,0,7);c.fill();
+ }else if(k==1){ /* alien */
+  c.strokeStyle='#22c55e';c.lineWidth=3;[-1,1].forEach(s=>{c.beginPath();c.moveTo(s*8,-46);c.lineTo(s*15,-62);c.stroke();c.fillStyle=color;c.beginPath();c.arc(s*15,-63,5,0,7);c.fill()});
+  rr(c,-3,-12,6,6,2,'#4ade80');rr(c,-12,-9,24,26,9,color);rr(c,-12,6,24,4,1,'rgba(0,0,0,.3)');c.fillStyle='#fde047';c.fillRect(-3,5,6,6);
+  rr(c,-19,-6+A,7,18,3.5,'#4ade80');rr(c,12,-6-A,7,18,3.5,'#4ade80');
+  rr(c,-9,15+L,7,11,3,'#4ade80');rr(c,2,15-L,7,11,3,'#4ade80');rr(c,-12,23+L,13,5,2.5,'#22c55e');rr(c,-1,23-L,13,5,2.5,'#22c55e');
+  c.fillStyle='#86efac';c.beginPath();c.ellipse(0,-30,22,21,0,0,7);c.fill();
+  c.fillStyle='#0f172a';[[-10,-.5],[10,.5]].forEach(e=>{c.beginPath();c.ellipse(e[0],-29,8,5.5,e[1],0,7);c.fill()});
+  c.fillStyle='#fff';c.fillRect(-12,-32,3,2);c.fillRect(8,-32,3,2);
+  c.strokeStyle='#15803d';c.lineWidth=2;c.beginPath();c.arc(0,-19,4,.2,2.9);c.stroke();
+ }else if(k==2){ /* robot */
+  c.strokeStyle='#cbd5e1';c.lineWidth=3;c.beginPath();c.moveTo(0,-46);c.lineTo(0,-58);c.stroke();c.fillStyle='#f87171';c.beginPath();c.arc(0,-60,4,0,7);c.fill();
+  rr(c,-11,14+L,9,12,3,'#475569');rr(c,2,14-L,9,12,3,'#475569');rr(c,-13,22+L,13,5,2,'#334155');rr(c,0,22-L,13,5,2,'#334155');
+  rr(c,-19,-16,38,32,7,'#94a3b8');rr(c,-12,-9,24,14,3,color);c.fillStyle='rgba(255,255,255,.5)';c.fillRect(-9,-6,12,2);rr(c,-9,8,18,4,1,'#475569');
+  rr(c,-27,-14+A,9,22,4.5,'#cbd5e1');rr(c,18,-14-A,9,22,4.5,'#cbd5e1');rr(c,-28,8+A,11,8,3,'#475569');rr(c,17,8-A,11,8,3,'#475569');
+  rr(c,-18,-46,36,28,7,'#cbd5e1');rr(c,-14,-42,28,18,5,'#0f172a');rr(c,-22,-38,5,12,2,'#64748b');rr(c,17,-38,5,12,2,'#64748b');
+  c.fillStyle='rgba(34,211,238,.35)';c.fillRect(-11,-39,10,11);c.fillRect(1,-39,10,11);c.fillStyle='#22d3ee';c.fillRect(-9,-37,7,7);c.fillRect(3,-37,7,7);
+ }else{ /* satelit */
+  c.strokeStyle='#94a3b8';c.lineWidth=3;c.beginPath();c.moveTo(-14,-14);c.lineTo(-22,-14);c.moveTo(14,-14);c.lineTo(22,-14);c.stroke();
+  [[-46,-26],[22,-26]].forEach(p=>{rr(c,p[0],p[1],24,26,2,'#1d4ed8');c.strokeStyle='#93c5fd';c.lineWidth=1;c.beginPath();c.moveTo(p[0]+8,p[1]);c.lineTo(p[0]+8,p[1]+26);c.moveTo(p[0]+16,p[1]);c.lineTo(p[0]+16,p[1]+26);c.moveTo(p[0],p[1]+13);c.lineTo(p[0]+24,p[1]+13);c.stroke()});
+  rr(c,-10,6+L,8,16,3,'#475569');rr(c,2,6-L,8,16,3,'#475569');rr(c,-12,20+L,12,5,2,'#334155');rr(c,0,20-L,12,5,2,'#334155');
+  rr(c,-14,-34,28,40,5,'#fbbf24');c.strokeStyle='#d97706';c.lineWidth=2;c.beginPath();c.moveTo(-14,-22);c.lineTo(14,-20);c.moveTo(-14,-8);c.lineTo(14,-10);c.stroke();rr(c,-14,-2,28,7,2,color);
+  c.fillStyle='#0f172a';c.beginPath();c.arc(0,-26,7,0,7);c.fill();c.fillStyle='#38bdf8';c.beginPath();c.arc(0,-26,3.5,0,7);c.fill();c.fillStyle='#fff';c.fillRect(-3,-29,2,2);
+  c.strokeStyle='#cbd5e1';c.lineWidth=3;c.beginPath();c.moveTo(0,-34);c.lineTo(0,-46);c.stroke();c.fillStyle='#e2e8f0';c.beginPath();c.arc(0,-48,13,0,Math.PI);c.fill();c.fillStyle='#ef4444';c.beginPath();c.arc(0,-60,3.5,0,7);c.fill();c.strokeStyle='#94a3b8';c.beginPath();c.moveTo(0,-48);c.lineTo(0,-58);c.stroke();
+ }
+ c.restore();
+ if(n){c.font='bold 13px system-ui';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#000b';c.strokeText(n,x,y-72);c.fillStyle='#fff';c.fillText(n,x,y-72)}
+}
+const MAP=document.createElement('canvas');MAP.width=WW*2;MAP.height=WH*2;
+(function(){
+ const c=MAP.getContext('2d');c.scale(2,2);
+ const Z=[[0,0,520,480,'#2b3a67','#33457a'],[0,480,520,520,'#3b3a4c','#454457'],[540,0,520,500,'#1f4d57','#27606b'],[540,500,520,500,'#2a2f55','#333a68'],[1080,0,520,500,'#43365e','#50416f'],[1080,500,520,500,'#4a3a2e','#584536']];
+ Z.forEach(z=>{for(let x=z[0];x<z[0]+z[2];x+=40)for(let y=z[1];y<z[1]+z[3];y+=40){c.fillStyle=((x+y)/40)%2?z[4]:z[5];c.fillRect(x,y,40,40);c.strokeStyle='rgba(255,255,255,.05)';c.lineWidth=1;c.strokeRect(x+.5,y+.5,39,39)}});
+ c.fillStyle='#2a2f55';c.fillRect(520,0,20,1000);c.fillRect(1060,0,20,1000);
+ c.strokeStyle='rgba(94,234,212,.35)';c.lineWidth=3;c.setLineDash([14,10]);[250,750].forEach(y=>{c.beginPath();c.moveTo(20,y);c.lineTo(1580,y);c.stroke()});c.setLineDash([]);
+ [[520,180],[520,680],[1060,180],[1060,680]].forEach(d=>{c.save();c.beginPath();c.rect(d[0],d[1],20,140);c.clip();c.globalAlpha=.6;c.fillStyle='#eab308';c.fillRect(d[0],d[1],20,140);c.fillStyle='#1f2937';for(let i=0;i<160;i+=20){c.beginPath();c.moveTo(d[0],d[1]+i);c.lineTo(d[0]+20,d[1]+i-20);c.lineTo(d[0]+20,d[1]+i-10);c.lineTo(d[0],d[1]+i+10);c.fill()}c.restore()});
+ const scr=(x,y,w,h,cl)=>{rr(c,x,y,w,h,3,'#0a1226');rr(c,x+3,y+3,w-6,h-6,2,cl);c.fillStyle='rgba(255,255,255,.4)';c.fillRect(x+6,y+6,(w-12)*.6,2)};
+ const rack=(x,y,w,h)=>{rr(c,x,y,w,h,4,'#111827');for(let i=0;i<h-14;i+=12){c.fillStyle=i%24?'#22c55e':'#38bdf8';c.fillRect(x+6,y+8+i,5,3);rr(c,x+14,y+7+i,w-22,5,2,'#1f2937')}};
+ const crate=(x,y,s)=>{rr(c,x,y,s,s,4,'#a16207');c.strokeStyle='#713f12';c.lineWidth=3;c.strokeRect(x+3,y+3,s-6,s-6);c.beginPath();c.moveTo(x+3,y+3);c.lineTo(x+s-3,y+s-3);c.moveTo(x+s-3,y+3);c.lineTo(x+3,y+s-3);c.stroke()};
+ const dish=(x,y,r)=>{c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(x+8,y+10,r,0,7);c.fill();['#94a3b8','#cbd5e1','#e2e8f0','#94a3b8'].forEach((cl,i)=>{c.fillStyle=cl;c.beginPath();c.arc(x,y,r*(1-i*.22),0,7);c.fill()});c.strokeStyle='#475569';c.lineWidth=4;c.beginPath();c.moveTo(x,y);c.lineTo(x+r*.9,y-r*.9);c.stroke();c.fillStyle='#ef4444';c.beginPath();c.arc(x+r*.9,y-r*.9,6,0,7);c.fill()};
+ const ring=(x,y,r)=>{c.strokeStyle='rgba(94,234,212,.3)';c.lineWidth=4;[r,r*.7,r*.4].forEach(q=>{c.beginPath();c.arc(x,y,q,0,7);c.stroke()})};
+ ring(800,500,80);ring(800,420,40);
+ /* Ruang Kontrol */
+ rr(c,70,24,380,48,8,'#1c2340');['#22d3ee','#34d399','#60a5fa','#f472b6'].forEach((cl,i)=>scr(84+i*90,30,76,32,cl));
+ [130,240,350].forEach(x=>{c.fillStyle='#ef4444';c.beginPath();c.arc(x,100,14,0,7);c.fill();c.fillStyle='#b91c1c';c.beginPath();c.arc(x,100,8,0,7);c.fill()});
+ c.strokeStyle='#5eead4';c.lineWidth=2;c.fillStyle='#0b3b4a';c.beginPath();c.arc(450,150,34,0,7);c.fill();c.stroke();c.beginPath();c.ellipse(450,150,34,12,0,0,7);c.stroke();c.beginPath();c.ellipse(450,150,12,34,0,0,7);c.stroke();
+ /* Gudang */
+ crate(30,880,64);crate(100,910,48);crate(30,950,34);[[480,900],[480,945]].forEach(p=>{c.fillStyle='#b45309';c.beginPath();c.arc(p[0],p[1],18,0,7);c.fill();c.strokeStyle='#78350f';c.lineWidth=3;c.beginPath();c.arc(p[0],p[1],11,0,7);c.stroke()});
+ rr(c,14,540,34,230,5,'#1f2937');['#ef4444','#3b82f6','#22c55e','#eab308','#a855f7','#14b8a6'].forEach((cl,i)=>rr(c,18,546+i*37,26,28,3,cl));
+ /* Lab Satelit */
+ rr(c,600,60,220,40,8,'#1c2b3a');['#f472b6','#facc15','#38bdf8','#4ade80'].forEach((cl,i)=>{rr(c,620+i*48,66,20,26,6,cl)});
+ [940,985,1030].forEach((x,i)=>{rr(c,x,30,32,84,14,'rgba(94,234,212,.25)');rr(c,x+3,60-i*8,26,50+i*8,11,'rgba(94,234,212,.6)')});
+ c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(965,250,50,12,0,0,7);c.fill();rr(c,940,195,50,40,5,'#fbbf24');rr(c,895,205,40,20,2,'#1d4ed8');rr(c,995,205,40,20,2,'#1d4ed8');c.fillStyle='#0f172a';c.beginPath();c.arc(965,215,7,0,7);c.fill();c.fillStyle='#38bdf8';c.beginPath();c.arc(965,215,3.5,0,7);c.fill();
+ /* Antena */
+ dish(960,790,64);ring(960,790,90);for(let i=0;i<4;i++)rack(760+i*58,930,50,62);
+ /* Stasiun Bumi */
+ for(let i=0;i<4;i++)rack(1250+i*58,24,50,62);dish(1470,200,72);ring(1470,200,100);
+ rr(c,1120,300,180,40,8,'#1c2340');scr(1130,306,50,26,'#34d399');scr(1190,306,50,26,'#60a5fa');scr(1250,306,40,26,'#f472b6');
+ /* Dok Roket */
+ [[1120,600],[1120,690]].forEach(p=>{rr(c,p[0],p[1],46,70,16,'#94a3b8');rr(c,p[0],p[1]+28,46,12,2,'#ef4444')});
+ c.fillStyle='rgba(0,0,0,.3)';c.fillRect(1260,968,310,10);c.fillStyle='#ef4444';c.beginPath();c.moveTo(1285,915);c.lineTo(1250,892);c.lineTo(1310,915);c.fill();c.beginPath();c.moveTo(1285,961);c.lineTo(1250,984);c.lineTo(1310,961);c.fill();rr(c,1280,915,230,46,22,'#e5e7eb');c.fillStyle='#ef4444';c.beginPath();c.moveTo(1500,915);c.lineTo(1562,938);c.lineTo(1500,961);c.closePath();c.fill();c.fillStyle='#7dd3fc';[1370,1415,1460].forEach(x=>{c.beginPath();c.arc(x,938,10,0,7);c.fill()});c.fillStyle='#ef4444';c.fillRect(1325,915,10,46);
+ /* dinding */
+ W.forEach(w=>{c.fillStyle='rgba(0,0,0,.35)';c.fillRect(w[0]+6,w[1]+8,w[2],w[3]);c.fillStyle='#3a4272';c.fillRect(w[0],w[1],w[2],w[3]);c.fillStyle='#8f9bd6';c.fillRect(w[0],w[1],w[2],4);c.fillStyle='#232a4a';c.fillRect(w[0],w[1]+w[3]-5,w[2],5)});
+ c.strokeStyle='#3a4272';c.lineWidth=18;c.strokeRect(0,0,WW,WH);c.strokeStyle='#8f9bd6';c.lineWidth=2;c.strokeRect(9,9,WW-18,WH-18);c.fillStyle='#8f9bd6';for(let x=40;x<WW;x+=80){c.beginPath();c.arc(x,4,2,0,7);c.arc(x,WH-4,2,0,7);c.fill()}
+ c.font='bold 16px system-ui';c.textAlign='left';LBL.forEach(l=>{const w=c.measureText(l[0]).width+20;rr(c,l[1]-8,l[2]-20,w,28,8,'rgba(0,0,0,.4)');c.fillStyle='#cfe3ff';c.fillText(l[0],l[1]+2,l[2])});
+})();
+// menu
+function pv(){const c=$('pv').getContext('2d');c.clearRect(0,0,120,120);crew(c,60,70,COLORS[col],kind,1,'',0)}
+KINDS.forEach((k,i)=>{const b=document.createElement('button');b.textContent=k;b.onclick=()=>{kind=i;sync()};$('kinds').append(b)});
+COLORS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.onclick=()=>{col=i;sync()};$('cols').append(b)});
+function sync(){[...$('kinds').children].forEach((b,i)=>b.classList.toggle('sel',i==kind));[...$('cols').children].forEach((b,i)=>b.classList.toggle('sel',i==col));pv()}
+sync();
+
+function hit(x,y){
+ if(x<R||y<R||x>WW-R||y>WH-R)return true;
+ for(const w of W){const cx=Math.max(w[0],Math.min(x,w[0]+w[2])),cy=Math.max(w[1],Math.min(y,w[1]+w[3]));if((x-cx)**2+(y-cy)**2<R*R)return true}
+ return false}
+function nearT(){if(!playing||qi>=0)return -1;for(let i=0;i<T.length;i++){if(!(i in done)&&Math.hypot(px-T[i][0],py-T[i][1])<62)return i}return -1}
+
+function openQ(i){
+ qi=i;const q=Q[i];$('qn').textContent='Terminal '+(i+1)+' dari 10';$('qt').textContent=q.q;$('qe').textContent='';$('qx').style.display='none';
+ $('qo').innerHTML='';
+ q.o.forEach((t,j)=>{const b=document.createElement('button');b.className='opt';b.textContent=String.fromCharCode(65+j)+'. '+t;b.onclick=()=>answer(j);$('qo').append(b)});
+ $('qm').style.display='flex';keys.a=keys.d=keys.w=keys.s=false}
+function answer(j){
+ const q=Q[qi];[...$('qo').children].forEach((b,k)=>{b.disabled=true;if(k==q.a)b.classList.add('ok');else if(k==j)b.classList.add('no')});
+ const ok=j==q.a;done[qi]=ok;nDone++;if(ok)score+=10;
+ $('qe').textContent=(ok?'Benar! +10 poin. ':'Belum tepat. ')+q.e;$('qx').style.display='block';push();hud()}
+$('qx').onclick=()=>{$('qm').style.display='none';qi=-1;if(nDone>=10)finish()};
+$('act').onclick=()=>{const i=nearT();if(i>=0)openQ(i)};
+function finish(){playing=false;$('end').style.display='flex';$('es').textContent='Skormu: '+score+' / 100 ('+Object.values(done).filter(Boolean).length+' benar)';lbRender($('el'),10)}
+
+// room
+function peers(){return room?room.peers().filter(p=>!p.sameTab):[]}
+function num(v,d){return typeof v=='number'&&isFinite(v)?v:d}
+function entries(){
+ const a=peers().map(p=>({n:String(p.presence.n||'?').slice(0,12),s:num(p.presence.s,0),d:num(p.presence.d,0)}));
+ a.push({n:(name||'Kamu')+' (kamu)',s:score,d:nDone});return a.sort((x,y)=>y.s-x.s||y.d-x.d)}
+function lbRender(el,n){el.innerHTML='';entries().slice(0,n).forEach((e,i)=>{const d=document.createElement('div');d.textContent=(i+1)+'. '+e.n+' — '+e.s+' ('+e.d+'/10)';d.style.padding='3px 0';el.append(d)})}
+function hud(){$('st').textContent='Skor '+score+' · Terminal '+nDone+'/10 · Online '+(peers().length+1)+'/100';lbRender($('lb'),5)}
+let lastSent=0;
+function push(){if(!room)return;lastSent=performance.now();room.presence({x:Math.round(px),y:Math.round(py),f:face,c:col,k:kind,n:name,s:score,d:nDone}).catch(()=>{})}
+
+(function(){
+ const R={m:new Map(),me:{},id:null,ws:null,
+  peers(){return [...this.m].map(([id,p])=>({peer:id,presence:p,sameTab:false}))},
+  presence(p){Object.assign(this.me,p);if(this.ws&&this.ws.readyState==1)this.ws.send(JSON.stringify({t:'p',d:this.me}));return Promise.resolve()}};
+ room=R;$('stat').textContent='Menghubungkan ke server…';
+ function open(){
+  const ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host);R.ws=ws;
+  ws.onopen=()=>{$('stat').textContent='Terhubung ke server.';if(Object.keys(R.me).length)ws.send(JSON.stringify({t:'p',d:R.me}))};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+   if(m.t=='s'){R.id=m.id;R.m=new Map(Object.entries(m.d).filter(([k])=>k!=m.id))}
+   else if(m.t=='u'){for(const k in m.d)if(k!=R.id)R.m.set(k,m.d[k])}
+   else if(m.t=='l'){m.ids.forEach(k=>R.m.delete(k))}
+   else if(m.t=='full'){full=true;$('stat').textContent='Ruangan penuh (maks. 100 peserta).'}};
+  ws.onclose=()=>{R.m.clear();if(!full){$('stat').textContent='Terputus, mencoba lagi…';setTimeout(open,2000)}};
+ }
+ open();
+})();
+
+
+$('go').onclick=()=>{
+ if(full){return}
+ name=($('nm').value.trim()||'Kru'+Math.floor(Math.random()*99)).slice(0,12);
+ if(room&&room.peers().length>=100){full=true;$('stat').textContent='Ruangan penuh (maks. 100 peserta).';return}
+ $('menu').style.display='none';$('hud').style.display='flex';playing=true;
+ if(matchMedia('(pointer:coarse)').matches)$('joy').style.display='block';
+ px=700+Math.random()*200;py=380+Math.random()*80;push();hud()};
+
+// input
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k=='e'||k==' '){const i=nearT();if(i>=0)openQ(i)}});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+const joy=$('joy');
+function jm(e){const r=joy.getBoundingClientRect(),dx=e.clientX-r.left-65,dy=e.clientY-r.top-65,m=Math.min(1,Math.hypot(dx,dy)/55),a=Math.atan2(dy,dx);jx=Math.cos(a)*m;jy=Math.sin(a)*m;if(m<.15){jx=jy=0}$('knob').style.transform='translate('+jx*40+'px,'+jy*40+'px)'}
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);jm(e)};joy.onpointermove=e=>{if(e.buttons)jm(e)};
+joy.onpointerup=joy.onpointercancel=()=>{jx=jy=0;$('knob').style.transform=''};
+
+function resize(){const d=devicePixelRatio||1;cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d}
+addEventListener('resize',resize);resize();
+
+let last=performance.now(),tick=0,walk=0;
+function frame(t){
+ const dt=Math.min(.05,(t-last)/1000);last=t;
+ let vx=jx,vy=jy;
+ if(playing&&qi<0){
+  if(keys.a||keys.arrowleft)vx-=1;if(keys.d||keys.arrowright)vx+=1;if(keys.w||keys.arrowup)vy-=1;if(keys.s||keys.arrowdown)vy+=1;
+  const m=Math.hypot(vx,vy);if(m>1){vx/=m;vy/=m}
+  if(m>0.01){const nx=px+vx*SP*dt;if(!hit(nx,py))px=nx;const ny=py+vy*SP*dt;if(!hit(px,ny))py=ny;if(vx)face=vx>0?1:-1;walk+=dt*12;if(t-lastSent>90)push()}
+ }else{vx=vy=0}
+ const moving=Math.hypot(vx,vy)>.01,leg=moving?Math.sin(walk)*4:0;
+ const d=devicePixelRatio||1,vw=cv.width/d,vh=cv.height/d,sc=Math.min(1.2,Math.max(.6,Math.min(vw,vh)/620));
+ g.setTransform(d,0,0,d,0,0);g.fillStyle='#050814';g.fillRect(0,0,vw,vh);
+ const cx=Math.max(vw/2/sc,Math.min(px,WW-vw/2/sc)),cy=Math.max(vh/2/sc,Math.min(py,WH-vh/2/sc));
+ const ox=vw/2-(WW<vw/sc?WW/2:cx)*sc,oy=vh/2-(WH<vh/sc?WH/2:cy)*sc;
+ g.setTransform(d*sc,0,0,d*sc,d*(ox),d*(oy));
+ g.fillStyle='#fff';stars.forEach(s=>{g.globalAlpha=.4+.4*Math.sin(t/700+s[0]);g.fillRect(s[0],s[1],s[2],s[2])});g.globalAlpha=1;
+ g.drawImage(MAP,0,0,WW,WH);
+ const ni=nearT();
+ T.forEach((p,i)=>{const dn=i in done;rr(g,p[0]-22,p[1]-18,44,34,6,dn?(done[i]?'#16a34a':'#b91c1c'):'#0e7490');
+  if(!dn&&i==ni){g.strokeStyle='#5eead4';g.lineWidth=3;g.strokeRect(p[0]-26,p[1]-22,52,42)}
+  g.fillStyle='#e0f2fe';g.font='bold 16px system-ui';g.textAlign='center';g.fillText(dn?(done[i]?'✓':'✗'):String(i+1),p[0],p[1]+6)});
+ const all=[];
+ peers().forEach(p=>{const pr=p.presence,k=p.peer;let o=P[k];const tx=num(pr.x,800),ty=num(pr.y,400);if(!o)o=P[k]={x:tx,y:ty};
+  const mv=Math.hypot(tx-o.x,ty-o.y);o.x+=(tx-o.x)*.25;o.y+=(ty-o.y)*.25;
+  all.push({y:o.y,x:o.x,c:COLORS[(num(pr.c,0)|0)%8]||COLORS[0],k:(num(pr.k,0)|0)&3,f:num(pr.f,1)<0?-1:1,n:String(pr.n||'').slice(0,12),l:mv>2?Math.sin(t/80)*4:0})});
+ if(playing)all.push({y:py,x:px,c:COLORS[col],k:kind,f:face,n:name,l:leg,me:1});
+ all.sort((a,b)=>a.y-b.y).forEach(a=>crew(g,a.x,a.y,a.c,a.k,a.f,a.n,a.l));
+ if(playing&&(tick++%15==0)){$('act').style.display=ni>=0?'block':'none';if(ni>=0)$('act').textContent='Jawab terminal '+(ni+1)+' (E)'}
+ if(tick%30==0&&playing)hud();
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>
